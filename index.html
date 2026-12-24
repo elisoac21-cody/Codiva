@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CODIVA</title>
+<meta name="claude:search" content="CODIVA, application tout-en-un d’organisation du quotidien : budget, calendrier, assistant de démonstration, objectifs, documents et profil. Style minimaliste violet, mode clair et sombre.">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f7f7fa;--card:#fff;--ink:#1b1830;--mute:#69657d;--line:#e8e6f0;--v:#d4af37;--on:#0b1634;--nuit:#0b1634;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#080f24;--card:#111c3d;--ink:#f2f0fb;--mute:#a5a0ba;--line:#2e2a40;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#080f24;--card:#111c3d;--ink:#f2f0fb;--mute:#a5a0ba;--line:#2e2a40;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Manrope,system-ui,sans-serif}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:6px 2px calc(6px + env(safe-area-inset-bottom,0px));z-index:5}
+nav a{flex:1;text-align:center;color:var(--mute);text-decoration:none;font-size:11px;font-weight:600;padding:6px 0;border-radius:10px}
+nav a b{display:block;font-size:19px;line-height:1.3}
+nav a.on{background:var(--v);color:var(--on)}
+nav strong{display:none}
+main{max-width:860px;margin:auto;padding:18px 16px 90px}
+h1{font-size:28px;font-weight:800;letter-spacing:-.02em;margin:0 0 4px}
+h2{font-size:16px;margin:0 0 8px}
+.demo{display:inline-block;font-size:12px;border:1px dashed var(--v);border-radius:20px;padding:2px 10px;color:var(--mute);margin-bottom:14px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:12px;overflow-wrap:anywhere}
+.grid .card{margin:0}
+.hero{background:var(--nuit);color:#e8c65a;border:1px solid var(--v)}
+#auth{max-width:400px;margin:auto;padding:32px 16px}#auth form{flex-direction:column}#auth input{flex:none}[hidden]{display:none!important}
+.big{font-size:30px;font-weight:800}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+form{display:flex;flex-wrap:wrap;gap:8px}
+input,select{flex:1 1 130px;min-width:0;font:inherit;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:10px}
+button{font:inherit;font-weight:600;border:0;border-radius:12px;background:var(--v);color:var(--on);padding:10px 14px;cursor:pointer}
+button.x{background:none;color:var(--mute);padding:4px 8px}
+:focus-visible{outline:3px solid var(--v);outline-offset:2px}
+progress{width:100%;height:10px;accent-color:var(--v)}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.cal button{background:var(--bg);color:var(--ink);padding:9px 0}
+.cal button.ev{box-shadow:inset 0 -3px var(--v)}
+.cal button.sel{background:var(--v);color:var(--on)}
+.msg{padding:10px 14px;border-radius:16px;background:var(--bg);margin:6px 0;max-width:85%}
+.me{background:var(--v);color:var(--on);margin-left:auto}
+@media(min-width:800px){nav{top:0;right:auto;width:200px;flex-direction:column;border:0;border-right:1px solid var(--line);padding:calc(20px + env(safe-area-inset-top,0px)) 12px}nav a{flex:0;text-align:left;font-size:14px;padding:10px}nav a b{display:inline;margin-right:10px}nav strong{display:block;font-size:20px;letter-spacing:.08em;padding:0 10px 16px}body{padding-left:200px}}
+</style>
+</head>
+<body>
+<div id="auth"><h1>CODIVA</h1><p>Organisez votre budget, vos tâches et vos objectifs.</p><p id="am" role="status">Chargement…</p>
+<form id="af" class="card" hidden><input id="prenom" placeholder="Prénom (inscription)" autocomplete="given-name"><input id="mail" type="email" placeholder="Email" autocomplete="email" required><input id="mdp" type="password" placeholder="Mot de passe (6 caractères min.)" autocomplete="current-password"><button value="in">Se connecter</button><button value="up">Créer un compte</button><button type="button" id="google">Continuer avec Google</button><button type="button" class="x" id="oubli">Mot de passe oublié ?</button></form></div>
+<nav id="nav" hidden></nav>
+<main id="m" hidden></main>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+
+<script>
+const jour=n=>{const d=new Date();d.setDate(d.getDate()+n);return d.toLocaleDateString("sv")};
+const vide=()=>({nom:"",budget:0,theme:"",perso:true,plan:"Free",tx:[],ev:[],goals:[],docs:[],chat:[],hab:[]});
+let S=vide(),ref=null,stop=null,pret=false;
+let sel=jour(0),mois=0,ed=null,arm=false,info="";
+const LIM={Free:[3,5],Plus:[10,50],Pro:[1e9,1e9]};
+const droit=(k,n)=>{const ok=S[k].length<LIM[S.plan||"Free"][n];if(!ok)alerte("Limite de l’offre "+(S.plan||"Free")+" atteinte.");return ok};
+const alerte=t=>{info=t};
+const val=(k,j,def="")=>ed&&ed[0]===k?esc(S[k][ed[1]][j]??def):def;
+const choix=(o,s)=>o.map(x=>`<option value="${x[0]}" ${x[0]===s?"selected":""}>${x[1]}</option>`).join("");
+const ok=k=>ed&&ed[0]===k?'<button>Enregistrer</button><button type="button" data-annuler>Annuler</button>':"<button>Ajouter</button>";
+const $=id=>document.getElementById(id);
+const esc=t=>String(t).replace(/[&<>"]/g,c=>"&#"+c.charCodeAt(0)+";");
+const ar=n=>n.toLocaleString("fr-FR")+" Ar";
+const total=r=>S.tx.reduce((a,t)=>a+((t[2]==="r")===r?t[1]:0),0);
+const dep=()=>total(false);
+const P=[["accueil","⌂","Accueil"],["budget","◔","Budget"],["agenda","▦","Agenda"],["ia","✦","IA"],["buts","◎","Buts"],["docs","▤","Docs"],["profil","☺","Profil"]];
+const del=(k,i)=>`<button class="x" data-del="${k}:${i}" aria-label="Supprimer">✕</button>`;
+const mod=(k,i)=>`<button class="x" data-ed="${k}:${i}" aria-label="Modifier">✎</button>`;
+const list=(a,f)=>a.length?a.join(""):`<p>${f}</p>`;
+const quand=e=>e[0]+(e[2]||"");
+const events=d=>S.ev.map((e,i)=>[e,i]).filter(x=>x[0][0]===d).sort((a,b)=>quand(a[0]).localeCompare(quand(b[0]))).map(([e,i])=>`<div class="row"><label><input type="checkbox" data-ok="${i}" ${e[4]?"checked":""} style="flex:none"> ${e[4]?"<s>"+esc(e[1])+"</s>":esc(e[1])}<br><small>${e[2]||"Sans heure"}, priorité ${e[3]||"normale"}</small></label><span>${mod("ev",i)}${del("ev",i)}</span></div>`);
+const head=t=>`<h1>${t}</h1>${S.perso?"":'<span class="demo">Données de démonstration</span>'}${info?`<p role="status" class="card">${info}</p>`:""}`;
+const V={
+accueil(){const n=S.ev.filter(e=>e[0]>=jour(0)&&!e[4]).sort((a,b)=>quand(a).localeCompare(quand(b)))[0];return head("Bonjour, "+esc(S.nom.split(" ")[0]))+
+`<div class="card hero">Reste à dépenser<div class="big">${ar(S.budget-dep())}</div>sur ${ar(S.budget)}</div><div class="grid">
+<a class="card" href="#agenda" style="color:inherit;text-decoration:none"><h2>Prochain événement</h2>${n?esc(n[1])+"<br>"+n[0].split("-").reverse().join("/"):"Rien de prévu"}</a>
+<div class="card"><h2>Objectifs</h2>${list(S.goals.map(g=>`${esc(g[0])}<progress max="100" value="${g[1]}"></progress>`),"Aucun objectif")}</div></div>`},
+budget(){const r=total(true),d=dep(),max=Math.max(r,d,1);return head("Budget")+`<div class="card"><h2>Dépensé : ${ar(d)}</h2><progress max="${S.budget}" value="${d}"></progress>${d>S.budget?"<p>Budget dépassé.</p>":""}</div>
+<div class="card"><h2>Solde : ${ar(r-d)}</h2>Revenus ${ar(r)}<progress max="${max}" value="${r}"></progress>Dépenses ${ar(d)}<progress max="${max}" value="${d}"></progress></div>
+<form class="card" data-add="tx"><select name="c" aria-label="Type">${choix([["d","Dépense"],["r","Revenu"]],val("tx",2,"d"))}</select><input name="a" placeholder="Libellé" value="${val("tx",0)}" required><input name="b" type="number" min="1" placeholder="Montant en Ar" value="${val("tx",1)}" required>${ok("tx")}</form>
+<div class="card">${list(S.tx.map((t,i)=>`<div class="row"><span>${esc(t[0])}</span><span>${t[2]==="r"?"+":"−"} ${ar(t[1])}${mod("tx",i)}${del("tx",i)}</span></div>`),"Aucune opération")}</div>`},
+agenda(){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()+mois);const off=(d.getDay()+6)%7,nb=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();let c="LMMJVSD".split("").map(x=>`<b>${x}</b>`).join("")+"<i></i>".repeat(off);
+for(let j=1;j<=nb;j++){const k=new Date(d.getFullYear(),d.getMonth(),j).toLocaleDateString("sv");c+=`<button data-day="${k}" class="${k===sel?"sel":S.ev.some(e=>e[0]===k)?"ev":""}">${j}</button>`}
+return head("Planning")+`<div class="card"><div class="row"><button data-mois="-1" aria-label="Mois précédent">‹</button><b>${d.toLocaleDateString("fr-FR",{month:"long",year:"numeric"})}</b><button data-mois="1" aria-label="Mois suivant">›</button></div><div class="cal">${c}</div></div>
+<div class="card"><h2>Le ${sel.split("-").reverse().join("/")}</h2>${list(events(sel),"Journée libre")}<form data-add="ev"><input name="a" placeholder="Nouvelle tâche" value="${val("ev",1)}" required><input name="d" type="date" aria-label="Date" value="${val("ev",0,sel)}" required><input name="c" type="time" aria-label="Heure" value="${val("ev",2)}"><select name="p" aria-label="Priorité">${choix([["basse","Basse"],["normale","Normale"],["haute","Haute"]],val("ev",3,"normale"))}</select>${ok("ev")}</form></div>`},
+ia(){return head("Assistant IA")+`<p>Réponses simulées : aucune IA réelle n’est encore connectée.</p><div class="card">${S.chat.map(m=>`<div class="msg ${m[0]?"me":""}">${esc(m[1])}</div>`).join("")}<form data-add="chat"><input name="a" placeholder="Votre question" required><button>Envoyer</button></form></div>`},
+buts(){return head("Objectifs")+`<div class="card"><h2>Habitudes du jour</h2>${list(S.hab.map((h,i)=>`<div class="row"><label><input type="checkbox" data-hab="${i}" ${h[1]===jour(0)?"checked":""}> ${esc(h[0])}</label>${del("hab",i)}</div>`),"Aucune habitude")}<form data-add="hab"><input name="a" placeholder="Nouvelle habitude" required><button>Ajouter</button></form></div>`+`<form class="card" data-add="goals"><input name="a" placeholder="Objectif" value="${val("goals",0)}" required><input name="b" type="number" min="0" max="100" aria-label="Progression en %" placeholder="Progression %" value="${val("goals",1)}">${ok("goals")}</form>`+S.goals.map((g,i)=>`<div class="card"><div class="row"><b>${esc(g[0])}</b><span>${mod("goals",i)}${del("goals",i)}</span></div><progress max="100" value="${g[1]}"></progress>${g[1]} % <button data-up="${i}">+10 %</button></div>`).join("")},
+docs(){return head("Documents")+`<div class="card"><p>Seul le nom du fichier est ajouté, rien n’est envoyé.</p><input type="file" id="file" aria-label="Ajouter un document" style="max-width:100%"></div><div class="card">${list(S.docs.map((x,i)=>`<div class="row"><span>${esc(x[0])}<br><small>${x[1]}</small></span>${del("docs",i)}</div>`),"Aucun document")}</div>`},
+profil(){return head("Profil et paramètres")+`<form class="card" data-add="profil"><label for="pn">Nom</label><input id="pn" name="a" value="${esc(S.nom)}" required><label for="pb">Budget mensuel (Ar)</label><input id="pb" name="b" type="number" min="1" value="${S.budget}" required><button>Enregistrer</button></form>
+<div class="card row"><span>Apparence</span><button data-theme-btn>Changer clair / sombre</button></div>
+<div class="card"><h2>Offre (test, sans paiement)</h2><select id="plan" aria-label="Offre">${choix([["Free","Free : 3 objectifs, 5 documents"],["Plus","Plus : 10 objectifs, 50 documents"],["Pro","Pro : illimité"]],S.plan||"Free")}</select></div>
+<div class="card"><h2>Compte</h2><button data-out>Se déconnecter</button> <button data-suppr>${arm==="compte"?"Confirmer la suppression":"Supprimer mon compte"}</button></div>
+<div class="card"><h2>Mes données</h2><button data-raz>${arm?"Confirmer l’effacement":"Effacer les données et commencer les miennes"}</button></div>`}
+};
+function save(){if(pret)ref.set(S).catch(e=>{info="Sauvegarde impossible : "+e.code;draw()})}
+function draw(){const h=location.hash.slice(1),p=V[h]?h:"accueil";
+if(S.theme)document.documentElement.dataset.theme=S.theme;
+$("nav").innerHTML="<strong>CODIVA</strong>"+P.map(x=>`<a href="#${x[0]}" class="${x[0]===p?"on":""}"><b>${x[1]}</b>${x[2]}</a>`).join("");
+$("m").innerHTML=V[p]()}
+const maj=()=>{save();draw()};
+addEventListener("hashchange",()=>{ed=null;arm=false;info="";draw();scrollTo(0,0)});
+$("m").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;
+info="";
+if(d.del){const[k,i]=d.del.split(":");S[k].splice(+i,1);ed=null}
+else if(d.ed){const[k,i]=d.ed.split(":");ed=[k,+i]}
+else if("annuler" in d)ed=null;
+else if("out" in d){auth.signOut();return}
+else if("suppr" in d){if(arm!=="compte")arm="compte";else{supprimer();return}}
+else if("raz" in d){if(arm===true){Object.assign(S,{tx:[],ev:[],goals:[],docs:[],chat:[],hab:[]});arm=false}else arm=true}
+else if(d.day)sel=d.day;
+else if(d.mois)mois+=+d.mois;
+else if(d.up)S.goals[d.up][1]=Math.min(100,S.goals[d.up][1]+10);
+else if("themeBtn" in d){const t=S.theme||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");S.theme=t==="dark"?"light":"dark"}
+else return;maj()});
+$("m").addEventListener("submit",e=>{e.preventDefault();const k=e.target.dataset.add,f=new FormData(e.target),a=f.get("a").trim(),b=+f.get("b");if(!a)return;
+info="";const m=ed&&ed[0]===k?ed[1]:-1;
+const put=v=>{if(m<0)S[k].push(v);else S[k][m]=v;ed=null};
+if(k==="hab")put([a,""]);
+if(k==="tx")put([a,b,f.get("c")]);
+if(k==="ev"){sel=f.get("d");put([sel,a,f.get("c"),f.get("p"),m<0?false:S.ev[m][4]])}
+if(k==="goals"&&(m>=0||droit("goals",0)))put([a,Math.min(100,Math.max(0,b))]);
+if(k==="profil"){S.nom=a;S.budget=b}
+if(k==="chat"){const q=a.toLowerCase();S.chat.push([1,a],[0,q.includes("budget")?"Il vous reste "+ar(S.budget-dep())+".":q.includes("agenda")||q.includes("événement")?S.ev.length+" événement(s) enregistré(s).":q.includes("objectif")?S.goals.length+" objectif(s) en cours.":"En démonstration, je réponds seulement sur le budget, l’agenda et les objectifs."])}
+maj()});
+$("m").addEventListener("change",e=>{const t=e.target;
+if(t.dataset.hab){S.hab[t.dataset.hab][1]=t.checked?jour(0):"";maj()}
+if(t.dataset.ok){S.ev[t.dataset.ok][4]=t.checked;maj()}
+if(t.id==="plan"){S.plan=t.value;info="";maj()}
+if(t.id==="file"&&t.files[0]){if(!droit("docs",1)){draw();return}S.docs.unshift([e.target.files[0].name,"Ajouté par vous"]);maj()}});
+firebase.initializeApp({apiKey:"AIzaSyBbVs2njhuq-sIdfPHRzA6kC2JagEsndc8",authDomain:"codiva-3829f.firebaseapp.com",projectId:"codiva-3829f",appId:"1:707231557620:web:3b17a1f817579f621abba1"});
+const auth=firebase.auth(),db=firebase.firestore();
+auth.languageCode="fr";
+const ERR={"auth/invalid-credential":"Email ou mot de passe incorrect.","auth/email-already-in-use":"Cet email a déjà un compte.","auth/weak-password":"Mot de passe trop court (6 caractères minimum).","auth/network-request-failed":"Pas de connexion internet."};
+const dire=t=>$("am").textContent=t,erreur=e=>dire(ERR[e.code]||"Erreur : "+e.code);
+let prenom="";
+function ecran(on){$("auth").hidden=on;$("nav").hidden=$("m").hidden=!on}
+auth.onAuthStateChanged(u=>{if(stop)stop();stop=null;pret=false;S=vide();ed=null;arm=false;info="";$("m").innerHTML="";ecran(false);$("af").hidden=!!u;
+if(!u){dire("");return}
+dire("Chargement de vos données…");ref=db.collection("users").doc(u.uid);
+stop=ref.onSnapshot({includeMetadataChanges:true},d=>{if(d.metadata.hasPendingWrites)return;
+if(d.exists)S=Object.assign(vide(),d.data());else{if(d.metadata.fromCache)return;S.nom=prenom||u.displayName||"";pret=true;save()}
+pret=true;ecran(true);draw()},erreur)});
+$("af").onsubmit=e=>{e.preventDefault();const m=$("mail").value,p=$("mdp").value;prenom=$("prenom").value.trim();dire("Patientez…");
+(e.submitter.value==="up"?auth.createUserWithEmailAndPassword(m,p):auth.signInWithEmailAndPassword(m,p)).catch(erreur)};
+$("google").onclick=()=>auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(erreur);
+$("oubli").onclick=()=>{const m=$("mail").value;if(!m)return dire("Saisissez d’abord votre email.");auth.sendPasswordResetEmail(m).then(()=>dire("Si un compte existe, un email a été envoyé.")).catch(erreur)};
+async function supprimer(){const u=auth.currentUser;
+if(Date.now()-Date.parse(u.metadata.lastSignInTime)>240000){info="Par sécurité, déconnectez-vous, reconnectez-vous puis recommencez.";arm=false;draw();return}
+try{stop();pret=false;await ref.delete();await u.delete()}catch(e){info="Suppression incomplète : "+e.code;draw()}}
+</script>
+</body>
+</html>
